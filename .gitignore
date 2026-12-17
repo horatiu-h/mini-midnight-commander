@@ -1,0 +1,3 @@
+bin/
+*.o
+tests/__pycache__/
