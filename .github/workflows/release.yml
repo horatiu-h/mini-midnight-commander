@@ -45,7 +45,7 @@ jobs:
         run: |
           if [ "$WANT" = all ] || [ "$WANT" = "${{ matrix.arch }}" ]; then echo run=1 >> "$GITHUB_OUTPUT"; fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.want.outputs.run
         with:
           ref: ${{ env.TAG }}
