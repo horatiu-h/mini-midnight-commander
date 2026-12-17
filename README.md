@@ -6,7 +6,7 @@ Copy the binary to any x86-64 Linux machine (an old server, a minimal container,
 air-gapped host) and run it.
 
 ```
-  Left    File    Command    Options    Right                                    mmc v1.0
+  Left    File    Command    Options    Right                                    mmc v1.0.0
 ╔══ ~/projects/app ═══════════════════════════╗╔══ /var/backups ═════════════════════════════╗
 ║          Name↓         │ Size  │Modify time ║║          Name↓         │ Size  │Modify time ║
 ║/..                     │UP--DIR│Dec 17 23:32║║/..                     │UP--DIR│Dec 17 23:59║
@@ -49,9 +49,22 @@ user@host:~/projects/app$
   Uses only escape sequences that xterm-compatible terminals, the Linux console, tmux and screen all
   understand.
 
-## Install
+## Download
 
-Build it once, then copy `bin/mmc` anywhere:
+Prebuilt static binary for x86-64 Linux (any distribution, any glibc or musl, no dependencies):
+
+```console
+$ base=https://github.com/horatiu-h/mini-midnight-commander/releases/latest/download
+$ curl -fL -O $base/mmc-linux-x86_64 -O $base/SHA256SUMS
+$ sha256sum --ignore-missing -c SHA256SUMS          # mmc-linux-x86_64: OK
+$ install -m 755 mmc-linux-x86_64 ~/.local/bin/mmc  # or: sudo install -m 755 mmc-linux-x86_64 /usr/local/bin/mmc
+$ mmc
+```
+
+Each release also has a tarball with the binary, this README,
+the license and the docs. All releases: <https://github.com/horatiu-h/mini-midnight-commander/releases>.
+
+## Build from source
 
 ```console
 $ git clone https://github.com/horatiu-h/mini-midnight-commander.git
@@ -59,16 +72,22 @@ $ cd mini-midnight-commander
 $ make                 # static binary in bin/mmc (musl-gcc if installed, else gcc -static)
 $ file bin/mmc
 bin/mmc: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), statically linked, stripped
+$ make test            # optional: 55 checks in a pseudo-terminal
 $ sudo make install    # optional: /usr/local/bin/mmc
 ```
 
 On Debian/Ubuntu `sudo apt install musl-tools` provides `musl-gcc`, which produces the smallest binary
-(~190 KB). Without it the Makefile falls back to `gcc -static` against glibc (~1.1 MB), which also works
-because mmc avoids the NSS functions (`getpwnam` and friends) that misbehave in static glibc binaries:
-it reads `/etc/passwd` and `/etc/group` itself.
+(~190 KB). Without it the Makefile falls back to `gcc -static` against glibc (~1.1 MB), which works just
+as well. Other architectures (ARM64, ARMv7, RISC-V, ...): build on the machine, or cross-compile, e.g.
+`make CC=aarch64-linux-musl-gcc`. Details: [docs/BUILDING.md](docs/BUILDING.md).
 
-Other architectures: build on that architecture, or cross-compile with a musl cross toolchain, e.g.
-`make CC=aarch64-linux-musl-gcc`.
+## Documentation
+
+- [User guide](docs/USER-GUIDE.md): every feature explained, terminal notes, troubleshooting
+- [Key reference](docs/KEYBINDINGS.md): every key in every context
+- [Building, testing and releasing](docs/BUILDING.md): build options, cross-compiling, test suite, source layout
+- [Changelog](CHANGELOG.md)
+- Press **F1** inside mmc for the built-in help
 
 ## Usage
 
@@ -92,7 +111,7 @@ m() { local f; f=$(mktemp) && mmc -P "$f" "$@"; cd "$(cat "$f")"; rm -f "$f"; }
 
 ## Keys
 
-Press **F1** inside mmc for the full reference. On terminals without function keys, press **Esc then a
+Press **F1** inside mmc for the built-in help; [docs/KEYBINDINGS.md](docs/KEYBINDINGS.md) lists every key. On terminals without function keys, press **Esc then a
 digit** (Esc 1 = F1, ... Esc 0 = F10).
 
 | Key | Action |
@@ -147,9 +166,8 @@ $ python3 tests/run_tests.py bin/mmc-debug
 ```
 
 The tests start mmc in a pseudo-terminal, send keys and mouse events, and check both the screen (through
-a small built-in terminal emulator) and the file system: copy, move, rename, delete, mkdir, viewer,
-editor, command line, selection, find, menus, help, mouse, resize, `-P`, ASCII mode. They need only
-Python 3's standard library.
+a small built-in terminal emulator) and the file system. They need only Python 3's standard library.
+See [docs/BUILDING.md](docs/BUILDING.md#testing).
 
 ## Limitations
 

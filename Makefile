@@ -5,6 +5,7 @@
 #   make debug      ASan + UBSan build (bin/mmc-debug)
 #   make test       run the pty-driven test suite against bin/mmc
 #   make install    copy bin/mmc to $(PREFIX)/bin (default /usr/local)
+#   make dist       release files in dist/: bare binary, tarball with docs, SHA256SUMS
 
 PREFIX  ?= /usr/local
 SRC     := $(wildcard src/*.c)
@@ -30,7 +31,7 @@ CFLAGS  += $(CSTD) $(WARN) $(WERR) -D_FORTIFY_SOURCE=2 -fstack-protector-strong
 VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 CFLAGS  += -DMMC_VERSION=\"$(VERSION)\"
 
-.PHONY: all dynamic debug test install clean
+.PHONY: all dynamic debug test install dist clean
 .DELETE_ON_ERROR:
 
 all: bin/mmc
@@ -57,5 +58,18 @@ install: bin/mmc
 	install -d $(DESTDIR)$(PREFIX)/bin
 	install -m 755 bin/mmc $(DESTDIR)$(PREFIX)/bin/mmc
 
+ARCH    := $(shell uname -m)
+DISTDIR := dist
+PKG     := mmc-$(VERSION)-linux-$(ARCH)
+
+dist: bin/mmc
+	@rm -rf $(DISTDIR) && mkdir -p $(DISTDIR)/$(PKG)
+	cp bin/mmc $(DISTDIR)/mmc-linux-$(ARCH)
+	cp -r bin/mmc README.md LICENSE docs $(DISTDIR)/$(PKG)/
+	tar -C $(DISTDIR) --owner=0 --group=0 -czf $(DISTDIR)/$(PKG).tar.gz $(PKG)
+	rm -rf $(DISTDIR)/$(PKG)
+	cd $(DISTDIR) && sha256sum mmc-linux-$(ARCH) $(PKG).tar.gz > SHA256SUMS
+	@ls -l $(DISTDIR)
+
 clean:
-	rm -rf bin
+	rm -rf bin dist
