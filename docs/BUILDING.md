@@ -131,27 +131,34 @@ No files means no errors and no leaks.
 
 ## Releasing
 
+Release binaries are built by GitHub Actions ([`.github/workflows/release.yml`](../.github/workflows/release.yml)),
+natively on an x86-64 runner (`ubuntu-24.04`) and an ARM64 runner (`ubuntu-24.04-arm`), each with
+`musl-tools`. Each job checks that the binary is static and reports the tag as its version, runs the
+full test suite on it, and uploads it to the release. A last job regenerates `SHA256SUMS` over every
+asset of the release.
+
 1. Make sure the tree is clean and the tests pass: `make clean && make test`.
-2. Tag the release: `git tag -a v1.2.0 -m "mmc 1.2.0"`.
-3. Rebuild from the tag so the version string is right, and package:
+2. Tag and push: `git tag -a v1.2.0 -m "mmc 1.2.0" && git push origin main --tags`.
+3. Publish the release; the workflow starts by itself and attaches the binaries a few minutes later:
 
    ```console
-   $ make clean && make dist
-   $ dist/mmc-linux-x86_64 -V
-   mmc v1.2.0
+   $ gh release create v1.2.0 --title "mmc v1.2.0" --notes-file NOTES.md
+   $ gh run watch $(gh run list --workflow release.yml --limit 1 --json databaseId -q '.[0].databaseId')
    ```
 
-   `dist/` then holds:
+Each release then holds, per architecture (`x86_64`, `aarch64`):
 
-   | File | Contents |
-   |---|---|
-   | `mmc-linux-x86_64` | the bare binary (stable name, so `releases/latest/download/mmc-linux-x86_64` always works) |
-   | `mmc-v1.2.0-linux-x86_64.tar.gz` | binary, README, LICENSE and docs |
-   | `SHA256SUMS` | checksums of both |
+| File | Contents |
+|---|---|
+| `mmc-linux-<arch>` | the bare binary (stable name, so `releases/latest/download/mmc-linux-<arch>` always works) |
+| `mmc-v1.2.0-linux-<arch>.tar.gz` | binary, README, LICENSE and docs |
+| `SHA256SUMS` | checksums of all of the above |
 
-4. Push and publish:
+To rebuild only some binaries of an existing release (for example after adding an architecture):
 
-   ```console
-   $ git push origin main --tags
-   $ gh release create v1.2.0 dist/* --title "mmc v1.2.0" --notes-file NOTES.md
-   ```
+```console
+$ gh workflow run release.yml -f tag=v1.2.0 -f arch=aarch64      # arch: all, x86_64 or aarch64
+```
+
+`make dist` produces the same files for the local machine's architecture in `dist/`, for manual
+releases or for testing the packaging.

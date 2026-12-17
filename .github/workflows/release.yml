@@ -1,0 +1,89 @@
+# Build static mmc binaries natively on x86_64 and arm64, test them, attach them to a release.
+#
+# Runs automatically when a release is published, or by hand:
+#   gh workflow run release.yml -f tag=v1.0.0 -f arch=aarch64
+name: release binaries
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "release tag to build and upload to (e.g. v1.0.0)"
+        required: true
+      arch:
+        description: "which binaries to (re)build"
+        type: choice
+        options: [all, x86_64, aarch64]
+        default: all
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      WANT: ${{ inputs.arch || 'all' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Skip architectures not requested
+        id: want
+        run: |
+          if [ "$WANT" = all ] || [ "$WANT" = "${{ matrix.arch }}" ]; then echo run=1 >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/checkout@v4
+        if: steps.want.outputs.run
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0 # git describe needs the tags for the version string
+
+      - name: Install musl
+        if: steps.want.outputs.run
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools
+
+      - name: Build
+        if: steps.want.outputs.run
+        run: |
+          make dist
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          file dist/mmc-linux-${{ matrix.arch }}
+          file dist/mmc-linux-${{ matrix.arch }} | grep -q "statically linked"
+          dist/mmc-linux-${{ matrix.arch }} -V | grep -qx "mmc $TAG"
+
+      - name: Test
+        if: steps.want.outputs.run
+        run: python3 tests/run_tests.py dist/mmc-linux-${{ matrix.arch }}
+
+      - name: Upload to the release
+        if: steps.want.outputs.run
+        run: |
+          gh release upload "$TAG" --clobber \
+            dist/mmc-linux-${{ matrix.arch }} dist/mmc-$TAG-linux-${{ matrix.arch }}.tar.gz
+
+  checksums:
+    needs: build
+    runs-on: ubuntu-24.04
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Regenerate SHA256SUMS over every binary and tarball in the release
+        run: |
+          mkdir assets && cd assets
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'mmc-*'
+          sha256sum mmc-* | tee SHA256SUMS
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber SHA256SUMS

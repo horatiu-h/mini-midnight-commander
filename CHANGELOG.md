@@ -17,4 +17,5 @@ First release.
 - Find file by name pattern and content; compare directories; directory sizes.
 - Pull-down menus, command list, mouse support, live resize, ASCII and black-and-white modes,
   Esc+digit as F-keys, `-P` to hand the last directory to the shell.
-- Static x86-64 binary (~190 KB, musl), no runtime dependencies.
+- Static binaries for x86-64 and ARM64 (~190 KB, musl), no runtime dependencies. The ARM64 binary
+  was added to the v1.0.0 release afterwards, built by CI from the same tag.

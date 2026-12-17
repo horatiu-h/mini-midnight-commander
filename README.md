@@ -2,7 +2,7 @@
 
 A two-panel file manager in the style of Midnight Commander, built as **one static Linux binary** of
 about 190 KB. It is plain C with **no libraries**: no ncurses, no terminfo database, no glib, no runtime.
-Copy the binary to any x86-64 Linux machine (an old server, a minimal container, a rescue system, an
+Copy the binary to any x86-64 or ARM64 Linux machine (an old server, a minimal container, a rescue system, an
 air-gapped host) and run it.
 
 ```
@@ -51,13 +51,16 @@ user@host:~/projects/app$
 
 ## Download
 
-Prebuilt static binary for x86-64 Linux (any distribution, any glibc or musl, no dependencies):
+Prebuilt static binaries for **x86-64** (`mmc-linux-x86_64`) and **ARM64 / aarch64** (`mmc-linux-aarch64`:
+Raspberry Pi 3/4/5 with a 64-bit OS, AWS Graviton, Ampere, ...). Any distribution, any glibc or musl,
+no dependencies. This picks the right one for the machine:
 
 ```console
 $ base=https://github.com/horatiu-h/mini-midnight-commander/releases/latest/download
-$ curl -fL -O $base/mmc-linux-x86_64 -O $base/SHA256SUMS
-$ sha256sum --ignore-missing -c SHA256SUMS          # mmc-linux-x86_64: OK
-$ install -m 755 mmc-linux-x86_64 ~/.local/bin/mmc  # or: sudo install -m 755 mmc-linux-x86_64 /usr/local/bin/mmc
+$ f=mmc-linux-$(uname -m)                           # mmc-linux-x86_64 or mmc-linux-aarch64
+$ curl -fL -O $base/$f -O $base/SHA256SUMS
+$ sha256sum --ignore-missing -c SHA256SUMS          # mmc-linux-...: OK
+$ install -m 755 $f ~/.local/bin/mmc                # or: sudo install -m 755 $f /usr/local/bin/mmc
 $ mmc
 ```
 
@@ -78,8 +81,8 @@ $ sudo make install    # optional: /usr/local/bin/mmc
 
 On Debian/Ubuntu `sudo apt install musl-tools` provides `musl-gcc`, which produces the smallest binary
 (~190 KB). Without it the Makefile falls back to `gcc -static` against glibc (~1.1 MB), which works just
-as well. Other architectures (ARM64, ARMv7, RISC-V, ...): build on the machine, or cross-compile, e.g.
-`make CC=aarch64-linux-musl-gcc`. Details: [docs/BUILDING.md](docs/BUILDING.md).
+as well. Other architectures (ARMv7, RISC-V, ...): build on the machine, or cross-compile, e.g.
+`make CC=armv7l-linux-musleabihf-gcc`. Details: [docs/BUILDING.md](docs/BUILDING.md).
 
 ## Documentation
 
