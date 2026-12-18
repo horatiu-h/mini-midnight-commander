@@ -132,9 +132,10 @@ No files means no errors and no leaks.
 ## Releasing
 
 Release binaries are built by GitHub Actions ([`.github/workflows/release.yml`](../.github/workflows/release.yml)),
-natively on an x86-64 runner (`ubuntu-24.04`) and an ARM64 runner (`ubuntu-24.04-arm`), each with
-`musl-tools`. Each job checks that the binary is static and reports the tag as its version, runs the
-full test suite on it, and uploads it to the release. A last job regenerates `SHA256SUMS` over every
+natively on Linux x86-64 (`ubuntu-24.04`) and ARM64 (`ubuntu-24.04-arm`) runners with `musl-tools`, and on macOS
+Apple Silicon (`macos-15`) and Intel (`macos-15-intel`) runners with Apple clang. Each job checks the binary (static on
+Linux; on macOS linked only against `libSystem` and built for macOS 11+ via `MACOSX_DEPLOYMENT_TARGET`), checks that it
+reports the tag as its version, runs the full test suite on it, and uploads it to the release. A last job regenerates `SHA256SUMS` over every
 asset of the release.
 
 1. Make sure the tree is clean and the tests pass: `make clean && make test`.
@@ -146,18 +147,20 @@ asset of the release.
    $ gh run watch $(gh run list --workflow release.yml --limit 1 --json databaseId -q '.[0].databaseId')
    ```
 
-Each release then holds, per architecture (`x86_64`, `aarch64`):
+Each release then holds, per platform (`linux-x86_64`, `linux-aarch64`, `macos-arm64`, `macos-x86_64`):
 
 | File | Contents |
 |---|---|
-| `mmc-linux-<arch>` | the bare binary (stable name, so `releases/latest/download/mmc-linux-<arch>` always works) |
-| `mmc-v1.2.0-linux-<arch>.tar.gz` | binary, README, LICENSE and docs |
+| `mmc-<os>-<arch>` | the bare binary (stable name, so `releases/latest/download/mmc-<os>-<arch>` always works) |
+| `mmc-v1.2.0-<os>-<arch>.tar.gz` | binary, README, LICENSE and docs |
 | `SHA256SUMS` | checksums of all of the above |
 
 To rebuild only some binaries of an existing release (for example after adding an architecture):
 
 ```console
-$ gh workflow run release.yml -f tag=v1.2.0 -f arch=aarch64      # arch: all, x86_64 or aarch64
+$ gh workflow run release.yml -f tag=v1.2.0 -f target=macos
+# target: all, linux, macos, linux-x86_64, linux-aarch64, macos-arm64, macos-x86_64
+# -f ref=<commit> builds another commit (e.g. a portability fix) while keeping the tag as the version string
 ```
 
 `make dist` produces the same files for the local machine's architecture in `dist/`, for manual

@@ -64,7 +64,21 @@ $ install -m 755 $f ~/.local/bin/mmc                # or: sudo install -m 755 $f
 $ mmc
 ```
 
-Each release also has a tarball with the binary, this README,
+On **macOS** (11 Big Sur or later) use `mmc-macos-arm64` (Apple Silicon) or `mmc-macos-x86_64` (Intel). Apple has no
+fully static executables, so these link only against `libSystem`, which every Mac has; nothing else is needed:
+
+```console
+$ base=https://github.com/horatiu-h/mini-midnight-commander/releases/latest/download
+$ f=mmc-macos-$(uname -m)                           # mmc-macos-arm64 or mmc-macos-x86_64
+$ curl -fL -O $base/$f -O $base/SHA256SUMS
+$ grep " $f\$" SHA256SUMS | shasum -a 256 -c        # mmc-macos-...: OK
+$ install -m 755 $f /usr/local/bin/mmc
+```
+
+The macOS binaries are not signed by Apple. `curl` downloads are not quarantined; a file downloaded with a web browser
+is, and Gatekeeper refuses to run it until you clear it with `xattr -d com.apple.quarantine <file>`.
+
+Each release also has a tarball per platform with the binary, this README,
 the license and the docs. All releases: <https://github.com/horatiu-h/mini-midnight-commander/releases>.
 
 ## Build from source
