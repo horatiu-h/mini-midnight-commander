@@ -78,6 +78,9 @@ $ install -m 755 $f /usr/local/bin/mmc
 The macOS binaries are not signed by Apple. `curl` downloads are not quarantined; a file downloaded with a web browser
 is, and Gatekeeper refuses to run it until you clear it with `xattr -d com.apple.quarantine <file>`.
 
+On **Windows** there is no native build (mmc is built on Unix terminal and file APIs). Inside WSL, the Linux binary
+works unchanged: run the Linux commands above in your WSL distribution.
+
 Each release also has a tarball per platform with the binary, this README,
 the license and the docs. All releases: <https://github.com/horatiu-h/mini-midnight-commander/releases>.
 
