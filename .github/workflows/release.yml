@@ -1,7 +1,9 @@
-# Build static mmc binaries natively on x86_64 and arm64, test them, attach them to a release.
+# Build mmc natively for Linux (x86_64, aarch64; static musl) and macOS (arm64, x86_64; links only libSystem),
+# test each on its own platform, attach them to a release.
 #
 # Runs automatically when a release is published, or by hand:
-#   gh workflow run release.yml -f tag=v1.0.0 -f arch=aarch64
+#   gh workflow run release.yml -f tag=v1.0.0 -f target=linux-aarch64
+#   gh workflow run release.yml -f tag=v1.0.0 -f target=macos -f ref=main   (build from another commit)
 name: release binaries
 
 on:
@@ -12,11 +14,14 @@ on:
       tag:
         description: "release tag to build and upload to (e.g. v1.0.0)"
         required: true
-      arch:
+      target:
         description: "which binaries to (re)build"
         type: choice
-        options: [all, x86_64, aarch64]
+        options: [all, linux, macos, linux-x86_64, linux-aarch64, macos-arm64, macos-x86_64]
         default: all
+      ref:
+        description: "source to build (default: the tag); the version string stays the tag"
+        required: false
 
 permissions:
   contents: write
@@ -30,49 +35,58 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - arch: x86_64
-            runner: ubuntu-24.04
-          - arch: aarch64
-            runner: ubuntu-24.04-arm
+          - { os: linux, arch: x86_64,  runner: ubuntu-24.04 }
+          - { os: linux, arch: aarch64, runner: ubuntu-24.04-arm }
+          - { os: macos, arch: arm64,   runner: macos-15 }
+          - { os: macos, arch: x86_64,  runner: macos-15-intel }
     runs-on: ${{ matrix.runner }}
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
-      WANT: ${{ inputs.arch || 'all' }}
+      WANT: ${{ inputs.target || 'all' }}
+      TARGET: ${{ matrix.os }}-${{ matrix.arch }}
       GH_TOKEN: ${{ github.token }}
+      MACOSX_DEPLOYMENT_TARGET: "11.0" # oldest macOS the binaries run on (first arm64 release)
     steps:
       - name: Skip architectures not requested
         id: want
         run: |
-          if [ "$WANT" = all ] || [ "$WANT" = "${{ matrix.arch }}" ]; then echo run=1 >> "$GITHUB_OUTPUT"; fi
+          case "$WANT" in all|${{ matrix.os }}|"$TARGET") echo run=1 >> "$GITHUB_OUTPUT" ;; esac
 
       - uses: actions/checkout@v7
         if: steps.want.outputs.run
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ inputs.ref || env.TAG }}
           fetch-depth: 0 # git describe needs the tags for the version string
 
       - name: Install musl
-        if: steps.want.outputs.run
+        if: steps.want.outputs.run && matrix.os == 'linux'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools
 
       - name: Build
         if: steps.want.outputs.run
         run: |
-          make dist
+          make dist VERSION="$TAG"
           test "$(uname -m)" = "${{ matrix.arch }}"
-          file dist/mmc-linux-${{ matrix.arch }}
-          file dist/mmc-linux-${{ matrix.arch }} | grep -q "statically linked"
-          dist/mmc-linux-${{ matrix.arch }} -V | grep -qx "mmc $TAG"
+          file dist/mmc-$TARGET
+          if [ "$RUNNER_OS" = Linux ]; then
+            file dist/mmc-$TARGET | grep -q "statically linked"
+          else
+            otool -L dist/mmc-$TARGET
+            # only libSystem may be linked, nothing that a stock Mac lacks
+            test "$(otool -L dist/mmc-$TARGET | tail -n +2 | grep -vc /usr/lib/libSystem)" = 0
+            otool -l dist/mmc-$TARGET | grep -A3 LC_BUILD_VERSION | grep -q "minos $MACOSX_DEPLOYMENT_TARGET"
+          fi
+          dist/mmc-$TARGET -V | grep -qx "mmc $TAG"
 
       - name: Test
         if: steps.want.outputs.run
-        run: python3 tests/run_tests.py dist/mmc-linux-${{ matrix.arch }}
+        run: python3 tests/run_tests.py dist/mmc-$TARGET
 
       - name: Upload to the release
         if: steps.want.outputs.run
         run: |
           gh release upload "$TAG" --clobber \
-            dist/mmc-linux-${{ matrix.arch }} dist/mmc-$TAG-linux-${{ matrix.arch }}.tar.gz
+            dist/mmc-$TARGET dist/mmc-$TAG-$TARGET.tar.gz
 
   checksums:
     needs: build

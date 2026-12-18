@@ -1,6 +1,7 @@
 # mini-midnight-commander (mmc) - static, dependency-free two-panel file manager
 #
-#   make            static binary using musl-gcc if available, else gcc -static (glibc)
+#   make            Linux: static binary using musl-gcc if available, else gcc -static (glibc)
+#                   macOS: Apple clang, linked only against libSystem (Apple has no static executables)
 #   make dynamic    regular dynamically linked build (for development)
 #   make debug      ASan + UBSan build (bin/mmc-debug)
 #   make test       run the pty-driven test suite against bin/mmc
@@ -11,13 +12,35 @@ PREFIX  ?= /usr/local
 SRC     := $(wildcard src/*.c)
 HDR     := $(wildcard src/*.h)
 
-MUSL_CC := $(shell command -v musl-gcc 2>/dev/null)
-ifeq ($(origin CC),default)
-  ifneq ($(MUSL_CC),)
-    CC := musl-gcc
-  else
-    CC := gcc
+UNAME_S := $(shell uname -s)
+ifeq ($(UNAME_S),Darwin)
+  # macOS supports no fully static executables; libSystem is present on every Mac
+  ifeq ($(origin CC),default)
+    CC := cc
   endif
+  OS       := macos
+  STATIC   :=
+  STRIP    := strip -x
+  LINKDESC := dynamic, libSystem only
+  SANCC    := cc
+  TAROWN   := --uid 0 --gid 0
+  SHA256   := shasum -a 256
+else
+  MUSL_CC := $(shell command -v musl-gcc 2>/dev/null)
+  ifeq ($(origin CC),default)
+    ifneq ($(MUSL_CC),)
+      CC := musl-gcc
+    else
+      CC := gcc
+    endif
+  endif
+  OS       := linux
+  STATIC   := -static
+  STRIP    := strip
+  LINKDESC := static
+  SANCC    := gcc
+  TAROWN   := --owner=0 --group=0
+  SHA256   := sha256sum
 endif
 
 CSTD    := -std=gnu11
@@ -38,9 +61,9 @@ all: bin/mmc
 
 bin/mmc: $(SRC) $(HDR)
 	@mkdir -p bin
-	$(CC) $(CFLAGS) -static -o $@ $(SRC) $(LDFLAGS)
-	@strip $@ 2>/dev/null || true
-	@echo "built $@ with $(CC) (static)"
+	$(CC) $(CFLAGS) $(STATIC) -o $@ $(SRC) $(LDFLAGS)
+	@$(STRIP) $@ 2>/dev/null || true
+	@echo "built $@ with $(CC) ($(LINKDESC))"
 
 dynamic: $(SRC) $(HDR)
 	@mkdir -p bin
@@ -48,7 +71,7 @@ dynamic: $(SRC) $(HDR)
 
 debug: $(SRC) $(HDR)
 	@mkdir -p bin
-	gcc $(CSTD) $(WARN) -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
+	$(SANCC) $(CSTD) $(WARN) -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
 	    -DMMC_VERSION=\"debug\" -o bin/mmc-debug $(SRC)
 
 test: bin/mmc
@@ -60,15 +83,15 @@ install: bin/mmc
 
 ARCH    := $(shell uname -m)
 DISTDIR := dist
-PKG     := mmc-$(VERSION)-linux-$(ARCH)
+PKG     := mmc-$(VERSION)-$(OS)-$(ARCH)
 
 dist: bin/mmc
 	@rm -rf $(DISTDIR) && mkdir -p $(DISTDIR)/$(PKG)
-	cp bin/mmc $(DISTDIR)/mmc-linux-$(ARCH)
+	cp bin/mmc $(DISTDIR)/mmc-$(OS)-$(ARCH)
 	cp -r bin/mmc README.md LICENSE docs $(DISTDIR)/$(PKG)/
-	tar -C $(DISTDIR) --owner=0 --group=0 -czf $(DISTDIR)/$(PKG).tar.gz $(PKG)
+	COPYFILE_DISABLE=1 tar -C $(DISTDIR) $(TAROWN) -czf $(DISTDIR)/$(PKG).tar.gz $(PKG)
 	rm -rf $(DISTDIR)/$(PKG)
-	cd $(DISTDIR) && sha256sum mmc-linux-$(ARCH) $(PKG).tar.gz > SHA256SUMS
+	cd $(DISTDIR) && $(SHA256) mmc-$(OS)-$(ARCH) $(PKG).tar.gz > SHA256SUMS
 	@ls -l $(DISTDIR)
 
 clean:

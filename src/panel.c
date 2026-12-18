@@ -10,7 +10,9 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/statvfs.h>
-#include <sys/sysmacros.h>
+#ifdef __linux__
+#include <sys/sysmacros.h> /* major/minor; elsewhere in <sys/types.h> */
+#endif
 #include <unistd.h>
 
 int g_show_hidden = 1;

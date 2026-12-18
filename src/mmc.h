@@ -13,6 +13,12 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 
+#ifdef __APPLE__ /* macOS names the POSIX.1-2008 timespec members differently */
+#define st_atim st_atimespec
+#define st_mtim st_mtimespec
+#define st_ctim st_ctimespec
+#endif
+
 #ifndef MMC_VERSION
 #define MMC_VERSION "dev"
 #endif
